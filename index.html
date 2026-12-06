@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -26,7 +25,7 @@ p.t{top:calc(env(safe-area-inset-top,0px) + 8% + 64px);margin:0;line-height:2;co
 <canvas id="fg"></canvas>
 <h1 class="t">把星光送给你</h1>
 <p class="t">愿你所念皆有回响<br>所行皆是坦途</p>
-<div id="tip" class="t">点击屏幕，让烟花为你绽放</div>
+<div id="tip" class="t">烟花为你绽放</div>
 <script>
 const TAU=Math.PI*2,$=id=>document.getElementById(id);
 const cS=$('sky'),cX=$('fx'),cF=$('fg'),S=cS.getContext('2d'),X=cX.getContext('2d'),G=cF.getContext('2d');
@@ -44,7 +43,7 @@ function buildCity(){
   const gy=h*.9;let x=0;
   while(x<w){
     const bw=18+Math.random()*34,bh=20+Math.random()*h*.12;
-    if(Math.abs(x+bw/2-w/2)>Math.min(165,w*.30)){
+    if(Math.abs(x+bw/2-w/2)>Math.min(170,w*.3)){
       c.fillStyle='#080c22';c.fillRect(x,gy-bh,bw,bh+h);
       for(let wy=gy-bh+8;wy<gy;wy+=9)for(let wx=x+4;wx<x+bw-4;wx+=7)
         if(Math.random()<.3){c.fillStyle=`rgba(255,${200+Math.random()*40|0},120,${.4+Math.random()*.5})`;c.fillRect(wx,wy,2.5,3.5)}
@@ -92,81 +91,56 @@ function burst(x,y){
   }
 }
 function finale(){for(let i=0;i<14;i++)setTimeout(launch,i*130)}
-
-/* ---------- seven-part dance ---------- */
+/* ---------- dancer ---------- */
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),sm=t=>t*t*(3-2*t);
-// Pose: left arm shoulder/elbow, right arm shoulder/elbow, left leg, right leg, lean, bounce, width
-function soloPose(m,t){
+// [armL1,armL2,armR1,armR2,legL1,legL2,legR1,legR2,lean,bob,scaleX]
+const SEQ=[0,4,1,5,2,6,3],DX=[20,20,20,20,34.8,16,22];
+function duo(m,t){
+  const q=t*3.3,s=Math.sin(q),q2=q*2;
+  const up=[-(2.9-.25*Math.sin(q2)),-(3.05-.5*Math.sin(q2+.8))];
+  if(m===4)return[up[0],up[1],1.45,1.45,-.15+.15*s,-.15+.2*s,.15+.15*s,.15+.2*s,0,Math.abs(s)*4,1];
+  if(m===5){const kk=Math.max(0,s);return[-(2.6+.3*s),-(2.9+.3*s),1.55,1.55,-.12,-.12,.25+.4*kk,.25+.7*kk,.08+.05*Math.sin(q/2),Math.abs(s)*4,1]}
+  return[up[0],up[1],3.06,1.72,-.25,-.25,.25,.25,0,Math.abs(s)*5,1];
+}
+function pose(m,t){const r=m>3?duo(m,t):pose0(m,t);r.push(DX[m]);return r}
+function pose0(m,t){
   const q=t*3.3,s=Math.sin(q);
   if(m===0)return[-(2.3-.35*s),-(2.6-.5*Math.sin(q+1)),2.3+.35*s,2.6+.5*Math.sin(q+1),-.15+.2*s,-.15+.3*s,.15+.2*s,.15+.3*s,.1*Math.sin(q/2),Math.abs(s)*3,1];
-
   if(m===1){const q2=q*2;return[-(2.9-.25*Math.sin(q2)),-(3.05-.5*Math.sin(q2+.8)),2.9+.25*Math.sin(q2),3.05+.5*Math.sin(q2+.8),-.25,-.25,.25,.25,0,Math.abs(s)*7,1]}
   if(m===2)return[-(1.75+.15*s),-(1.9+.2*s),1.75+.15*s,1.9+.2*s,-.05,-.05,.05,.05,.05,2+Math.abs(s)*2,.3+.7*Math.abs(Math.cos(t*2.6))];
   const k=Math.sin(t*1.8);
   return[-1,-1.4,2.9+.2*s,3.1+.3*s,-.2+.1*k,-.2,.2+.1*k,.2,.22*k+.1,Math.abs(s)*3,1];
 }
-// Three partner routines: joined hands, shoulder hook/kick, overhead high-five.
-function pairPose(kind,t){
-  const s=Math.sin(t*3.4),b=Math.abs(s)*3;
-  if(kind===4)return[-2.65,-2.8,1.22+.12*s,1.42+.15*s,-.18+.12*s,-.12,.18-.12*s,.12,.05*s,b,1];
-  if(kind===5)return[-2.45,-2.7,1.0+.12*s,1.35+.12*s,-.2,-.15,.72+.12*s,.45,.04*s,b,1.05];
-  return[-2.35,-2.55,2.35+.12*s,2.55+.12*s,-.22,-.16,.22,.16,0,b+3,1];
-}
-function dancer(t,role,spread,poseData,sc){
-  const u=Math.min(h*.003,w*.0068),cx=w/2+(role===0?-spread:spread)*u,by=h*.93;
-  const flip=role===0?1:-1;
-  const p=role===0?poseData:[poseData[2],poseData[3],poseData[0],poseData[1],poseData[6],poseData[7],poseData[4],poseData[5],poseData[8],poseData[9],poseData[10]];
+function dancer(t,off,flip,tone,ph,sc){
+  const u=Math.min(h*.003,w*.0068),by=h*.93;
+  const mi=Math.floor(t/6),f=t%6;
+  const mm=SEQ[mi%7],m2=SEQ[(mi+1)%7];let p=pose(mm,t+(mm>3?0:ph));if(f>5)p=mix(p,pose(m2,t+(m2>3?0:ph)),sm(f-5));const cx=w/2+off*p[11]*u;
   const hip=[0,-(35+p[9])],sh=[Math.sin(p[8])*26,hip[1]-Math.cos(p[8])*26],hd=[sh[0]+Math.sin(p[8])*11,sh[1]-Math.cos(p[8])*11];
   const lim=(x,y,a,b,l1,l2)=>{const ex=x+Math.sin(a)*l1,ey=y+Math.cos(a)*l1;return[x,y,ex,ey,ex+Math.sin(b)*l2,ey+Math.cos(b)*l2]};
-  const LA=lim(sh[0]-8,sh[1]+2,p[0],p[1],15,14),RA=lim(sh[0]+8,sh[1]+2,p[2],p[3],15,14);
-  const LL=lim(-4,hip[1],p[4],p[5],19,18),RL=lim(4,hip[1],p[6],p[7],19,18);
-  const sg=G.createRadialGradient(cx,by,0,cx,by,u*62);
+  const LA=lim(sh[0]-7,sh[1]+2,p[0],p[1],14,14),RA=lim(sh[0]+7,sh[1]+2,p[2],p[3],14,14);
+  const LL=lim(-3.5,hip[1],p[4],p[5],18,18),RL=lim(3.5,hip[1],p[6],p[7],18,18);
+  const sway=Math.sin(t*3.3)*4+p[8]*20;
+  // stage glow
+  const sg=G.createRadialGradient(cx,by,0,cx,by,u*60);
   sg.addColorStop(0,`hsla(${glow.h},90%,65%,${.25+glow.a*.3})`);sg.addColorStop(1,'transparent');
-  G.fillStyle=sg;G.beginPath();G.ellipse(cx,by,u*62,u*12,0,0,TAU);G.fill();
-  G.save();G.translate(cx,by);G.scale(u*flip*sc,u*sc);
+  G.fillStyle=sg;G.beginPath();G.ellipse(cx,by,u*60,u*12,0,0,TAU);G.fill();
+  G.save();G.translate(cx,by);G.scale(u*p[10]*flip*sc,u*sc);
   const D=(ex,col)=>{
     G.strokeStyle=G.fillStyle=col;G.lineCap=G.lineJoin='round';
     const ln=(pts,wd)=>{G.lineWidth=wd+ex;G.beginPath();G.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)G.lineTo(pts[i],pts[i+1]);G.stroke()};
-    // Tailored trousers and polished shoes
-    ln(LL,7.2);ln(RL,7.2);
-    G.lineWidth=4+ex;G.beginPath();G.moveTo(LL[4]-2,LL[5]);G.lineTo(LL[4]-7,LL[5]+1);G.moveTo(RL[4]+2,RL[5]);G.lineTo(RL[4]+7,RL[5]+1);G.stroke();
-    // Fitted jacket: broad shoulders, tapered waist, curved hem
-    G.beginPath();G.moveTo(-6.5,hip[1]-5);G.quadraticCurveTo(-10,hip[1]-1,-9,hip[1]+5);G.lineTo(-13,sh[1]+7);G.quadraticCurveTo(-14,sh[1]+1,-11,sh[1]-5);G.lineTo(-7,sh[1]-10);G.quadraticCurveTo(0,sh[1]-13,7,sh[1]-10);G.lineTo(11,sh[1]-5);G.quadraticCurveTo(14,sh[1]+1,13,sh[1]+7);G.lineTo(9,hip[1]+5);G.quadraticCurveTo(10,hip[1]-1,6.5,hip[1]-5);G.closePath();G.fill();
-    // Neck, arms and head
-    G.fillRect(-3.2,sh[1]-15,6.4,8);ln(LA,4.8);ln(RA,4.8);
-    G.beginPath();G.arc(hd[0],hd[1],6.4+ex/2,0,TAU);G.fill();
-    // Swept-back short hairstyle
-    G.beginPath();G.moveTo(hd[0]-6.1,hd[1]-1);G.quadraticCurveTo(hd[0]-7,hd[1]-7,hd[0]-3,hd[1]-8);G.quadraticCurveTo(hd[0]+1,hd[1]-12,hd[0]+3,hd[1]-8);G.quadraticCurveTo(hd[0]+7,hd[1]-7,hd[0]+6,hd[1]-1);G.lineTo(hd[0]+2,hd[1]-3);G.lineTo(hd[0]-2,hd[1]-2);G.closePath();G.fill();
-    // Fine lapels, tie and jacket seam
-    if(ex===0){G.strokeStyle='rgba(210,235,255,.72)';G.lineWidth=.9;G.beginPath();G.moveTo(-7,sh[1]-8);G.lineTo(-2,sh[1]+1);G.lineTo(0,sh[1]-3);G.moveTo(7,sh[1]-8);G.lineTo(2,sh[1]+1);G.lineTo(0,sh[1]-3);G.moveTo(0,sh[1]-3);G.lineTo(0,hip[1]+1);G.stroke();G.fillStyle='rgba(230,240,255,.8)';G.beginPath();G.moveTo(0,sh[1]-2);G.lineTo(2,sh[1]+2);G.lineTo(0,sh[1]+7);G.lineTo(-2,sh[1]+2);G.closePath();G.fill();G.strokeStyle='rgba(210,235,255,.55)';G.lineWidth=1;G.beginPath();G.moveTo(-6,hip[1]+5);G.lineTo(6,hip[1]+5);G.stroke();}
+    ln(LL,7);ln(RL,7);ln([hip[0],hip[1],sh[0],sh[1]],10.5);ln(LA,4.6);ln(RA,4.6);
+    G.beginPath();G.arc(hd[0],hd[1],6.2+ex/2,0,TAU);G.fill();
+    G.beginPath();G.moveTo(-5,hip[1]-6);G.lineTo(5,hip[1]-6);G.lineTo(6,hip[1]+4);
+    G.lineTo(-6,hip[1]+4);G.closePath();G.fill();if(ex){G.lineWidth=ex;G.stroke()}
+    const tw=0;
+    ln([hd[0]-5,hd[1]-3,hd[0]-3,hd[1]-9,hd[0]+1,hd[1]-5,hd[0]+3,hd[1]-10,hd[0]+5,hd[1]-3],2.6);
   };
-  G.shadowColor=`hsl(${glow.h+(role?70:0)},90%,60%)`;G.shadowBlur=16;
-  D(2.5,`hsla(${glow.h+(role?70:0)},90%,72%,${.4+glow.a*.55})`);
-  G.shadowBlur=0;D(0,'#0b1030');G.restore();
-  // Inner-hand coordinates in screen space; both figures mirror each other.
-  const hand=role===0?RA:LA;
-  const hx=cx+hand[4]*u*flip*sc,hy=by+hand[5]*u*sc;
-  return {x:hx,y:hy};
+  G.shadowColor=`hsl(${glow.h+tone},90%,60%)`;G.shadowBlur=16;
+  D(2.5,`hsla(${glow.h+tone},90%,72%,${.4+glow.a*.55})`);
+  G.shadowBlur=0;D(0,'#0b1030');
+  G.restore();
+  if(Math.random()<.6)for(const hnd of[LA,RA])if(P.length<2400)P.push({x:cx+hnd[4]*u*p[10]*flip*sc,y:by+hnd[5]*u*sc,vx:(Math.random()-.5)*1.2,vy:(Math.random()-.8)*1.2,life:1,decay:.03,hue:glow.h+Math.random()*60,size:1.5,drag:.96,grav:.02,sub:0,tw:1});
 }
-function sparkle(x,y){
-  G.save();G.globalCompositeOperation='lighter';
-  const pulse=.65+.35*Math.sin(T*12),r=5+3*pulse;
-  G.shadowColor='#9ff';G.shadowBlur=16;G.strokeStyle=`rgba(190,245,255,${.65+.3*pulse})`;G.lineWidth=1.5;
-  G.beginPath();G.moveTo(x-r,y);G.lineTo(x+r,y);G.moveTo(x,y-r);G.lineTo(x,y+r);G.stroke();
-  G.fillStyle='white';G.beginPath();G.arc(x,y,2.2,0,TAU);G.fill();G.restore();
-}
-function danceFrame(t){
-  const seg=Math.floor(t/6)%7,local=t%6;
-  const next=(seg+1)%7,fade=sm(Math.max(0,Math.min(1,(local-5.15)/.85)));
-  const getPose=i=>i<4?soloPose(i,t):pairPose(i,t);
-  let p=getPose(seg);if(fade>0)p=mix(p,getPose(next),fade);
-  const spreadFor=i=>i<4?24:i===4?26:i===5?23:19;
-  const spread=spreadFor(seg)+(spreadFor(next)-spreadFor(seg))*fade;
-  const a=dancer(t,0,spread,p,1),b=dancer(t,1,spread,p,.96);
-  // Joined hands glow during the handshake and high-five sections.
-  if(seg>=4&&seg!==5){sparkle((a.x+b.x)/2,(a.y+b.y)/2)}
-}
-
 /* ---------- main loop ---------- */
 let last=performance.now(),next=1.5;
 function loop(now){
@@ -176,7 +150,6 @@ function loop(now){
   S.clearRect(0,0,w,h);
   for(const s of stars){S.globalAlpha=.4+.6*Math.abs(Math.sin(T*s.s+s.p));S.fillStyle='#fff';S.beginPath();S.arc(s.x,s.y,s.r,0,TAU);S.fill()}
   S.globalAlpha=1;
-
   const mx=w*.84,my=h*.14,mg=S.createRadialGradient(mx,my,0,mx,my,60);
   mg.addColorStop(0,'rgba(255,248,220,.95)');mg.addColorStop(.25,'rgba(255,240,200,.9)');mg.addColorStop(.26,'rgba(255,240,200,.18)');mg.addColorStop(1,'transparent');
   S.fillStyle=mg;S.beginPath();S.arc(mx,my,60,0,TAU);S.fill();
@@ -208,7 +181,7 @@ function loop(now){
     X.beginPath();X.moveTo(ox,oy);X.lineTo(p.x,p.y);X.stroke();
   }
   // foreground: city + dancer
-  G.clearRect(0,0,w,h);G.drawImage(city,0,0,w,h);danceFrame(T);
+  G.clearRect(0,0,w,h);G.drawImage(city,0,0,w,h);dancer(T,-1,1,0,0,1);dancer(T,1,-1,70,.5,1);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
